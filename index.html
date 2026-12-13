@@ -852,16 +852,26 @@ function mountApp(el, opts) {
 
     function setPhoto(dataUrl) {
         state.photo = dataUrl;
-        if (store.savePhoto) store.savePhoto(dataUrl);
+        let saved = true;
+        try {
+            if (store.savePhoto) store.savePhoto(dataUrl);
+        } catch (e) {
+            saved = false;
+        }
         const btn = root.querySelector('.att-photo');
-        if (!btn) return;
-        const old = btn.querySelector('img');
-        if (old) { old.src = dataUrl; return; }
-        btn.innerHTML = '';
-        const img = document.createElement('img');
-        img.src = dataUrl;
-        img.alt = '';
-        btn.appendChild(img);
+        if (btn) {
+            const old = btn.querySelector('img');
+            if (old) {
+                old.src = dataUrl;
+            } else {
+                btn.innerHTML = '';
+                const img = document.createElement('img');
+                img.src = dataUrl;
+                img.alt = '';
+                btn.appendChild(img);
+            }
+        }
+        return saved;
     }
 
     fileInput.addEventListener('change', () => {
@@ -875,12 +885,20 @@ function mountApp(el, opts) {
                 const side = Math.min(img.width, img.height);
                 const sx = (img.width - side) / 2;
                 const sy = img.height > img.width ? (img.height - side) * 0.28 : 0;
-                const c = document.createElement('canvas');
-                c.width = size;
-                c.height = size;
-                c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, size, size);
+                const draw = (px) => {
+                    const c = document.createElement('canvas');
+                    c.width = px;
+                    c.height = px;
+                    const ctx = c.getContext('2d');
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, sx, sy, side, side, 0, 0, px, px);
+                    return c;
+                };
                 try {
-                    setPhoto(c.toDataURL('image/jpeg', 0.72));
+                    let ok = setPhoto(draw(size).toDataURL('image/jpeg', 0.72));
+                    if (!ok) ok = setPhoto(draw(140).toDataURL('image/jpeg', 0.6));
+                    if (!ok) note.textContent = 'الصورة كبيرة على مساحة الحفظ، جرب صورة أصغر.';
+                    else note.textContent = '';
                 } catch (e) {
                     note.textContent = 'الصورة دي مش متاحة، جرب صورة تانية.';
                 }
