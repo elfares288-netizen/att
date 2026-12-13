@@ -1039,6 +1039,7 @@ function mountApp(el, opts) {
         detachFill();
         if (!st.active) { fillDrag = null; return; }
         suppressClick = true;
+        setTimeout(() => { suppressClick = false; }, 600);
         const days = st.days.slice();
         clearFill();
         applyFill(st.src, days);
@@ -1149,7 +1150,7 @@ function mountApp(el, opts) {
     });
 
     root.addEventListener('click', (ev) => {
-        if (suppressClick) { suppressClick = false; return; }
+        if (suppressClick && !ev.target.closest('[data-undo]')) { suppressClick = false; return; }
         const holBtn = ev.target.closest('[data-hol]');
         if (holBtn) {
             const d = +holBtn.dataset.hol;
