@@ -1,4 +1,4 @@
-const CACHE = 'att-v2';
+const CACHE = 'att-v1';
 const FILES = [
   './',
   'index.html',

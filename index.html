@@ -390,6 +390,11 @@ function workedHours(fromMin, toMin) {
     return w;
 }
 
+// His evening shift starts at 19:00. When he types only the morning row and the exit
+// runs past 19:00, the hours after 19:00 belong to مسائي (the same split he makes by
+// typing a 19:00-20:00 row underneath: 07:00-20:00 = صباحي 4 + مسائي 1).
+const EVENING_START = 19 * 60;
+
 // entry: {i1,o1,i2,o2} raw strings. Returns {F, G, w1, w2}
 function computeDay(entry, friday) {
     const e = entry || {};
@@ -398,11 +403,21 @@ function computeDay(entry, friday) {
     const w1 = a != null && b != null ? workedHours(a, b) : null;
     const w2 = c != null && d != null ? workedHours(c, d) : null;
     if (friday) return { F: 0, G: (w1 || 0) + (w2 || 0), w1, w2 };
-    const F = w1 != null ? Math.max(0, w1 - 8) : 0;
-    let G = 0;
+
+    let morning = w1;   // hours that belong to the morning band
+    let tail = 0;       // hours past 19:00 that belong to the evening band
+    if (w1 != null && w2 == null && a < EVENING_START) {
+        const end = a + w1 * 60;              // exit, rolled past midnight when needed
+        if (end > EVENING_START) {
+            morning = (EVENING_START - a) / 60;
+            tail = (end - EVENING_START) / 60;
+        }
+    }
+    const F = morning != null ? Math.max(0, morning - 8) : 0;
+    let G = tail;
     if (w2 != null) {
-        if (w1 != null && c <= b) G = w2;
-        else G = Math.max(0, w2 - 8);
+        if (w1 != null && c <= b) G += w2;
+        else G += Math.max(0, w2 - 8);
     }
     return { F, G, w1, w2 };
 }
@@ -1015,7 +1030,8 @@ function shell(state, badge) {
     </div>
 
     <p class="att-hint att-holhint">دوس على اليوم عشان تعلمه <b>عطلة رسمية</b> — بتتحسب زي الجمعة، كل ساعة بـ2. اليوم نفسه بيتأجل للخميس اللي بعد العطلة عند الشركة، ومش بيتحسب هنا.<br>وأي يوم تكتب فيه كلمة بدل المواعيد (<b>اجازة، راحة، عطلة</b>...) بيتعلم أخضر لوحده.
-<br>وينفع تكتب الساعة لوحدها: <b>7</b> في الدخول الصبح = 7 الصبح، و<b>8</b> أو <b>9</b> في الخروج = 8 أو 9 بالليل. وفي المسائي <b>7</b> = 7 بالليل و<b>6</b> في الخروج = 6 الصبح.</p>
+<br>وينفع تكتب الساعة لوحدها: <b>7</b> في الدخول الصبح = 7 الصبح، و<b>8</b> أو <b>9</b> في الخروج = 8 أو 9 بالليل. وفي المسائي <b>7</b> = 7 بالليل و<b>6</b> في الخروج = 6 الصبح.
+<br>والشغل بعد <b>7 بالليل</b> بيتحسب مسائي لوحده: 7 الصبح لـ8 بالليل = صباحي 4 ومسائي ساعة.</p>
 
     <div class="att-grid">
       <div class="att-ghead">
