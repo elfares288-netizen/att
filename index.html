@@ -1306,6 +1306,14 @@ function shell(state, badge, defaultAvatar) {
       <div class="att-srow att-srow-3 att-srow-tax"><span>الضريبة</span><span class="att-field"><input class="att-mini" data-set="tax" type="number" step="0.1" min="0" inputmode="decimal" aria-label="نسبة الضريبة"><b>%</b></span><span class="att-num" data-out="tax">0.00</span></div>
       <div class="att-srow att-srow-2 att-srow-net"><span>صافي الاقبض</span><span class="att-num att-num-big" data-out="net">0.00</span></div>
     </div>
+
+  <footer class="att-foot">
+    <div class="att-foot-line">تم إنشاء هذا التطبيق</div>
+    <div class="att-foot-by">بواسطة</div>
+    <div class="att-foot-name" dir="ltr">mohamed sayed</div>
+    ${badge ? `<img class="att-foot-logo" src="${esc(badge)}" alt="">` : ''}
+    <div class="att-foot-num" dir="ltr">01007683671</div>
+  </footer>
     </div>
   </section>
 
@@ -1374,13 +1382,6 @@ function shell(state, badge, defaultAvatar) {
     <p class="att-bk-msg" role="status"></p>
   </section>
 
-  <footer class="att-foot">
-    <div class="att-foot-line">تم إنشاء هذا التطبيق</div>
-    <div class="att-foot-by">بواسطة</div>
-    <div class="att-foot-name" dir="ltr">mohamed sayed</div>
-    ${badge ? `<img class="att-foot-logo" src="${esc(badge)}" alt="">` : ''}
-    <div class="att-foot-num" dir="ltr">01007683671</div>
-  </footer>
 
   <div class="att-card" hidden>
     <div class="att-card-box" role="dialog" aria-modal="true" aria-label="بياناتي">
