@@ -623,7 +623,7 @@ function mountApp(el, opts) {
         months: decodeYear(store.loadYear(opts.year)),
     };
 
-    el.innerHTML = shell(state, opts.badge || '');
+    el.innerHTML = shell(state, opts.badge || '', opts.defaultAvatar || '');
     const root = el.querySelector('.att');
     const gridBody = root.querySelector('.att-rows');
     const monthLabel = root.querySelector('.att-monthlabel');
@@ -1201,12 +1201,12 @@ function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 }
 
-function shell(state, badge) {
+function shell(state, badge, defaultAvatar) {
     return `<div class="att" dir="rtl">
   <div class="att-top">
     <div class="att-id">
       <button type="button" class="att-photo" data-profile aria-label="بياناتي">
-        ${state.photo || opts.defaultAvatar ? `<img class="att-logo" src="${esc(state.photo || opts.defaultAvatar)}" alt="">` : '<span class="att-photo-hint">صورتك</span>'}
+        ${state.photo || defaultAvatar ? `<img class="att-logo" src="${esc(state.photo || defaultAvatar)}" alt="">` : '<span class="att-photo-hint">صورتك</span>'}
       </button>
       <div class="att-names">
         <button type="button" class="att-name" data-profile>${esc(state.settings.name)}</button>
