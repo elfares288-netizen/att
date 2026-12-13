@@ -368,7 +368,8 @@ button.att-day {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
 }
-.att-grid { flex: 0 0 auto; border-radius: 10px; }
+.att *[hidden] { display: none !important; }
+.att-grid { flex: 0 0 auto; border-radius: 10px; overflow: visible; }
 .att-heads {
     position: sticky;
     top: 0;
