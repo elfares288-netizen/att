@@ -383,32 +383,6 @@ button.att-day {
 .att-foot { flex: 0 0 auto; }
 .att-foot-ver { font-size: 10.5px; color: #6f6f7c; margin-top: 2px; letter-spacing: .2px; }
 
-.att-edit {
-    flex: 0 0 auto; width: 40px; height: 40px; padding: 0; margin-inline-start: 2px;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, .22);
-    background: rgba(255, 255, 255, .6); color: #3a3500; cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
-.att-edit:active { transform: scale(.94); background: rgba(255, 255, 255, .85); }
-
-.att-sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
-.att-sheet[hidden] { display: none; }
-.att-sheet-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, .38); }
-.att-sheet-box {
-    position: relative; width: 100%; max-width: 420px; background: #fff;
-    border-radius: 16px 16px 0 0; padding: 8px 12px 18px;
-    box-shadow: 0 -6px 24px rgba(0, 0, 0, .2);
-}
-.att-sheet-title { font-size: 12.5px; font-weight: 700; color: #8a8a96; padding: 8px 4px 6px; text-align: center; }
-.att-sheet-row {
-    display: block; width: 100%; font: inherit; font-size: 16px; font-weight: 700;
-    color: #1d1d1f; background: #f5f6f8; border: 0; border-radius: 12px;
-    padding: 14px 12px; margin-top: 8px; cursor: pointer; text-align: center;
-    -webkit-tap-highlight-color: transparent;
-}
-.att-sheet-row:active { background: #e9ebef; }
-.att-sheet-cancel { background: #fff; border: 1px solid #d9dbe1; color: #5a5a66; font-weight: 600; }
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -818,16 +792,6 @@ function mountApp(el, opts) {
         });
     });
 
-    const sheet = root.querySelector('[data-edit-sheet]');
-    function openSheet(open) {
-        if (!sheet) return;
-        sheet.hidden = !open;
-        if (open) {
-            const first = sheet.querySelector('[data-edit-photo]');
-            if (first) first.focus();
-        }
-    }
-
     // ---------- month grid ----------
     function renderMonth() {
         const n = daysInMonth(state.year, state.month);
@@ -1010,16 +974,6 @@ function mountApp(el, opts) {
             persist();
             return;
         }
-        const editMenu = ev.target.closest('[data-edit-menu]');
-        if (editMenu) { openSheet(true); return; }
-        if (ev.target.closest('[data-edit-close]')) { openSheet(false); return; }
-        if (ev.target.closest('[data-edit-photo]')) { openSheet(false); fileInput.click(); return; }
-        if (ev.target.closest('[data-edit-name]')) {
-            openSheet(false);
-            const b = root.querySelector('.att-name');
-            if (b) startNameEdit(b);
-            return;
-        }
         if (ev.target.closest('[data-profile]')) { openCard(); return; }
         if (ev.target.closest('[data-card-close]')) { closeCard(); return; }
         if (ev.target === card) { closeCard(); return; }
@@ -1033,7 +987,17 @@ function mountApp(el, opts) {
             return;
         }
         if (ev.target.closest('[data-add-photos]')) { galleryInput.click(); return; }
-        if (ev.target.closest('[data-edit-photo]')) { fileInput.click(); return; }
+        if (ev.target.closest('[data-edit-photo]')) {
+            closeCard();
+            setTimeout(() => fileInput.click(), 80);
+            return;
+        }
+        if (ev.target.closest('[data-edit-name]')) {
+            closeCard();
+            const nb = root.querySelector('.att-name');
+            if (nb) setTimeout(() => startNameEdit(nb), 80);
+            return;
+        }
         const tab = ev.target.closest('.att-tab');
         if (tab) {
             showTab(tab.dataset.tab);
@@ -1304,23 +1268,6 @@ function shell(state, badge, defaultAvatar, version) {
       </div>
     </div>
     ${badge ? `<button type="button" class="att-fixed" data-profile aria-label="بياناتي"><img class="att-logo" src="${esc(badge)}" alt="شعار"></button>` : ''}
-    <button type="button" class="att-edit" data-edit-menu aria-label="تعديل الصورة أو الاسم" title="تعديل">
-      <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false">
-        <path d="M4 20h4.2l10-10a2.3 2.3 0 0 0 0-3.2l-1-1a2.3 2.3 0 0 0-3.2 0l-10 10V20z"
-              fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M13.6 6.6l3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.8"/>
-      </svg>
-    </button>
-  </div>
-  <div class="att-sheet" data-edit-sheet hidden>
-    <div class="att-sheet-bg" data-edit-close></div>
-    <div class="att-sheet-box" role="dialog" aria-label="تعديل">
-      <div class="att-sheet-title">تعديل</div>
-      <button type="button" class="att-sheet-row" data-edit-photo>تغيير الصورة</button>
-      <button type="button" class="att-sheet-row" data-edit-name>تغيير الاسم</button>
-      <button type="button" class="att-sheet-row att-sheet-cancel" data-edit-close>إلغاء</button>
-    </div>
-  </div>
   <input type="file" class="att-file" accept="image/*" hidden>
   <input type="file" class="att-gallery-file" accept="image/*" multiple hidden>
   <div class="att-tabs">
@@ -1478,6 +1425,11 @@ function shell(state, badge, defaultAvatar, version) {
         <a class="att-card-row" href="https://www.facebook.com/elfares288" target="_blank" rel="noopener" dir="ltr">
           <span class="att-card-ico">f</span><span>facebook</span>
         </a>
+      </div>
+
+      <div class="att-card-actions">
+        <button type="button" class="att-btn" data-edit-photo>تغيير صورتي</button>
+        <button type="button" class="att-btn" data-edit-name>تغيير الاسم</button>
       </div>
 
       <div class="att-card-gallery"></div>
