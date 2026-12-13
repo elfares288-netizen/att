@@ -77,7 +77,8 @@ body { padding: 12px 10px 28px; -webkit-text-size-adjust: 100%; }
 .att-photo:has(img) { border: 3px solid transparent; box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(0, 0, 0, .25); }
 .att-photo .att-logo { width: 48px; height: 48px; border: 0; box-shadow: none; }
 .att-photo-hint { font-size: 9px; font-weight: 700; color: #6b5f00; line-height: 1.1; }
-.att-fixed { flex: 0 0 auto; }
+.att-fixed { flex: 0 0 auto; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.att-fixed:active { transform: scale(.96); }
 .att-title { font-size: 11.5px; font-weight: 600; color: #4a4500; margin-top: 1px; }
 
 .att-tabs { display: flex; gap: 6px; padding: 8px 0 10px; align-items: center; }
@@ -1212,7 +1213,7 @@ function shell(state, badge) {
         <div class="att-title">حضور وانصراف</div>
       </div>
     </div>
-    ${badge ? `<div class="att-fixed"><img class="att-logo" src="${esc(badge)}" alt="شعار"></div>` : ''}
+    ${badge ? `<button type="button" class="att-fixed" data-profile aria-label="بياناتي"><img class="att-logo" src="${esc(badge)}" alt="شعار"></button>` : ''}
   </div>
   <input type="file" class="att-file" accept="image/*" hidden>
   <input type="file" class="att-gallery-file" accept="image/*" multiple hidden>
