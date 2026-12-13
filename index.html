@@ -163,11 +163,17 @@ button.att-day {
 
 .att-in {
     width: calc(100% - 4px); min-width: 0; margin: 3px 2px;
-    border: 1px solid #e4e0ee; background: #f8f7fc;
+    border: 1px solid var(--att-in-line, #e4e0ee); background: var(--att-in-bg, #f8f7fc);
     font: inherit; font-size: 13px; text-align: center; padding: 0 1px;
     border-radius: 6px; color: #111; height: 30px;
 }
 .att-row.is-fri .att-in { background: #fff; }
+/* the two shift blocks read apart in the body too: same tint as the morning
+   cells, two shades darker for the evening (i2/o2). Row states below still
+   override the background, so Friday, holiday, leave, focus, invalid and the
+   drag-fill highlight keep working on top of these. */
+.att-in.is-m { --att-in-bg: #f8f7fc; --att-in-line: #e4e0ee; }
+.att-in.is-e { --att-in-bg: #e2ddf0; --att-in-line: #cbc3df; }
 .att-in:focus { outline: 2px solid #4472c4; outline-offset: -2px; background: #fff; border-color: #4472c4; }
 .att-in.is-bad { background: #fff0f0; border-color: #d00; color: #b00; }
 
@@ -877,7 +883,8 @@ function mountApp(el, opts) {
                 const val = e[s] || '';
                 const kind = normalizeTime(val, s).kind;
                 const bad = kind === 'invalid' ? ' is-bad' : '';
-                html += `<input class="att-in${bad}" data-day="${d}" data-slot="${s}" value="${esc(val)}" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="${SLOT_LABEL[s]} يوم ${d}">`;
+                const shift = (s === 'i1' || s === 'o1') ? ' is-m' : ' is-e';
+                html += `<input class="att-in${shift}${bad}" data-day="${d}" data-slot="${s}" value="${esc(val)}" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="${SLOT_LABEL[s]} يوم ${d}">`;
             }
             html += `<div class="att-val" data-f="${d}">0</div><div class="att-val" data-g="${d}">0</div>`;
             html += '</div>';
