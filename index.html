@@ -495,30 +495,31 @@ button.att-day {
 }
 .att-dl:active { background: #000; }
 
-/* ---- undo / redo: a docked bar under the sheet, never over a cell he types in ---- */
-.att-dock {
-    flex: 0 0 auto;
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-    padding: 8px 2px calc(8px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--att-line);
-    background: #F4F2EE;
+/* ---- undo / redo: small floating pair in the empty part of the month bar ---- */
+.att-monthview { position: relative; }
+.att-acts {
+    position: absolute; top: 2px; left: 46px; z-index: 6;
+    display: flex; gap: 6px;
 }
 .att-act {
-    flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 10px;
-    display: flex; align-items: center; justify-content: center; gap: 6px;
-    border: 1px solid var(--att-line); border-radius: 10px;
-    background: #fff; color: #2B3A4A;
-    font-family: inherit; font-size: 13.5px; font-weight: 800; line-height: 1;
-    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    position: relative; width: 34px; height: 34px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid transparent; border-radius: 50%;
+    background: #2B3A4A; color: #fff; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(43, 58, 74, .22);
+    -webkit-tap-highlight-color: transparent;
 }
-.att-act svg { flex: 0 0 auto; }
-.att-act-undo { background: #2B3A4A; border-color: #2B3A4A; color: #fff; }
-.att-act-redo { background: #3B6E8C; border-color: #3B6E8C; color: #fff; }
-.att-act.is-off { background: #fff; border-color: var(--att-line); color: #A9B4BE; }
-.att-act:active { transform: scale(.98); }
+.att-act::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
+.att-act-redo { background: #3B6E8C; }
+.att-act.is-off { background: #fff; border-color: var(--att-line); color: #A9B4BE; box-shadow: none; }
+.att-act:active { transform: scale(.94); }
 .att-act.is-off:active { transform: none; }
+.att-acts.is-tight { gap: 4px; }
+.att-acts.is-tight .att-act { width: 30px; height: 30px; }
+.att-acts.is-tight .att-act svg { width: 16px; height: 16px; }
+.att-acts.is-tighter { gap: 3px; }
+.att-acts.is-tighter .att-act { width: 26px; height: 26px; }
+.att-acts.is-tighter .att-act svg { width: 14px; height: 14px; }
 
 /* ---- fill by drag ---- */
 .att-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -901,19 +902,46 @@ function mountApp(el, opts) {
     // ---------- undo (last edits of the day times) ----------
     const undoBtn = root.querySelector('[data-undo]');
     const redoBtn = root.querySelector('[data-redo]');
-    const dockEl = root.querySelector('[data-dock]');
+    const actsEl = root.querySelector('[data-acts]');
+    const monthviewEl = root.querySelector('.att-monthview');
     const history = [];
     const HISTORY_MAX = 40;
     let applying = false;
 
     let redoStack = [];
+    window.addEventListener('resize', function () { placeActs(); });
+
+    // the pair floats in the empty part of the month bar, just under the tab row:
+    // it never sits on a cell he types in and never takes a strip off the sheet.
+    function placeActs() {
+        if (!actsEl || !monthviewEl || actsEl.hidden) return;
+        const mvb = monthviewEl.getBoundingClientRect();
+        const navL = monthviewEl.querySelector('.att-nav[data-nav="1"]');
+        const navR = monthviewEl.querySelector('.att-nav[data-nav="-1"]');
+        const label = monthviewEl.querySelector('.att-monthlabel');
+        if (!label) return;
+        const lb = label.getBoundingClientRect();
+        const sides = [];
+        if (navL) sides.push({ from: navL.getBoundingClientRect().right - mvb.left + 6, to: lb.left - mvb.left - 8 });
+        if (navR) sides.push({ from: lb.right - mvb.left + 8, to: navR.getBoundingClientRect().left - mvb.left - 6 });
+        // the empty stretch beside the month title; left side first, the pair shrinks only if it must
+        let side = null;
+        for (let i = 0; i < sides.length; i++) { if (sides[i].to - sides[i].from >= 55) { side = sides[i]; break; } }
+        if (!side) { sides.sort(function (a, b) { return (b.to - b.from) - (a.to - a.from); }); side = sides[0]; }
+        if (!side) return;
+        const room = side.to - side.from;
+        const size = room >= 74 ? 74 : (room >= 64 ? 64 : 55);
+        actsEl.classList.toggle('is-tight', size === 64);
+        actsEl.classList.toggle('is-tighter', size === 55);
+        const left = room >= size ? side.from + (room - size) / 2 : side.from;
+        actsEl.style.left = Math.round(left) + 'px';
+    }
 
     function paintUndo() {
-        // the pair lives in a dock under the sheet, never over a cell he types in.
         // both show together; whichever has nothing to do is dimmed, not removed.
         const canUndo = history.length > 0;
         const canRedo = redoStack.length > 0;
-        if (dockEl) dockEl.hidden = !(canUndo || canRedo);
+        if (actsEl) actsEl.hidden = !(canUndo || canRedo);
         if (undoBtn) {
             undoBtn.classList.toggle('is-off', !canUndo);
             undoBtn.setAttribute('aria-disabled', canUndo ? 'false' : 'true');
@@ -922,6 +950,7 @@ function mountApp(el, opts) {
             redoBtn.classList.toggle('is-off', !canRedo);
             redoBtn.setAttribute('aria-disabled', canRedo ? 'false' : 'true');
         }
+        if (window.requestAnimationFrame) window.requestAnimationFrame(placeActs); else placeActs();
     }
 
     function pushHistory(entry) {
@@ -1145,6 +1174,7 @@ function mountApp(el, opts) {
         }
         gridBody.innerHTML = html;
         monthLabel.textContent = `${MONTHS[state.month - 1]} ${state.year}`;
+        if (window.requestAnimationFrame) window.requestAnimationFrame(placeActs);
         for (let d = 1; d <= n; d++) paintRow(d);
         paintSummary();
         paintYear();
@@ -1938,22 +1968,20 @@ function shell(state, badge, defaultAvatar, version) {
   </footer>
     </div>
 
-    <div class="att-dock" data-dock hidden>
+    <div class="att-acts" data-acts hidden>
       <button type="button" class="att-act att-act-undo" data-undo aria-label="تراجع عن آخر تعديل">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
           <path d="M9 7h5.5a5.5 5.5 0 1 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           <path d="M11.5 3.5 7.5 7l4 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span>تراجع</span>
       </button>
       <button type="button" class="att-act att-act-redo" data-redo aria-label="إعادة الخطوة الملغاة">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
           <g transform="translate(24,0) scale(-1,1)">
             <path d="M9 7h5.5a5.5 5.5 0 1 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             <path d="M11.5 3.5 7.5 7l4 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </g>
         </svg>
-        <span>تقديم</span>
       </button>
     </div>
   </section>
