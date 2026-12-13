@@ -427,16 +427,20 @@ button.att-day {
 <meta name="googlebot" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-
 <style>
-.att { --att-line:#e7e3ee; --att-blue-m:#6b8cc4; --att-blue-e:#4a86bb; --att-red:#b0504a;
-       --att-day:#fde9b6; --att-fri:#e9e4f2; --att-ot:#fbf1ef; --att-hours:#c6d3e6;
-       --att-rate:#f4dccb; --att-tax:#dcdce0; --att-net:#6fa76a; --att-pay:#cf5f56;
-       --att-hol:#e3ecf8; --att-off:#e7f2e6; }
-.att-in.is-m { --att-in-bg:#fdfcf9; --att-in-line:#f1eee8; }
-.att-in.is-e { --att-in-bg:#e8eef6; --att-in-line:#d2dbe7; }
-.att-val { color:#8c3f39; }
-.att-row.is-today .att-day { box-shadow: inset 0 0 0 2px #2b2b2b; }
+.att { --att-line:#e8e4ee; --att-blue-m:#8aa2c8; --att-blue-e:#6f93bd; --att-red:#c08a84;
+       --att-day:#fdf1d8; --att-fri:#ece7f4; --att-ot:#faf0ee; --att-hours:#cfdcec;
+       --att-rate:#f4e2d4; --att-tax:#e2e2e6; --att-net:#8fb48a; --att-pay:#d08981;
+       --att-hol:#e8eff9; --att-off:#ebf4ea; }
+.att-in.is-m { --att-in-bg:#fdfcf8; --att-in-line:#f0ece4; }
+.att-in.is-e { --att-in-bg:#e9eff6; --att-in-line:#d5dee9; }
+
+.att-in.is-m:not(:placeholder-shown) { --att-in-bg: #f7f2e7; }
+.att-in.is-e:not(:placeholder-shown) { --att-in-bg: #dfe8f2; }
+.att-row:nth-child(even):not(.is-fri):not(.is-hol):not(.is-off) { background: #fbfafc; }
+
+.att-val { color:#8c4640; }
+.att-row.is-today .att-day { box-shadow: inset 0 0 0 2px #6f6a86; }
 </style>
 </head>
 <body>
@@ -894,7 +898,7 @@ function mountApp(el, opts) {
                 const kind = normalizeTime(val, s).kind;
                 const bad = kind === 'invalid' ? ' is-bad' : '';
                 const shift = (s === 'i1' || s === 'o1') ? ' is-m' : ' is-e';
-                html += `<input class="att-in${shift}${bad}" data-day="${d}" data-slot="${s}" value="${esc(val)}" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="${SLOT_LABEL[s]} يوم ${d}">`;
+                html += `<input class="att-in${shift}${bad}" placeholder=" " data-day="${d}" data-slot="${s}" value="${esc(val)}" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="${SLOT_LABEL[s]} يوم ${d}">`;
             }
             html += `<div class="att-val" data-f="${d}">0</div><div class="att-val" data-g="${d}">0</div>`;
             html += '</div>';
