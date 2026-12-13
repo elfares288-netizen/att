@@ -12,8 +12,9 @@
 <title>حضور وانصراف</title>
 
 <style>
-html, body { margin: 0; padding: 0; background: #f3f1f7; }
-body { padding: 12px 10px 28px; -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; padding: 0; background: #f3f1f7; height: 100%; overflow: hidden; }
+body { padding: 12px 10px 0; -webkit-text-size-adjust: 100%; }
+#root, .att { height: 100%; }
 /* Attendance app — colours taken from his own sheet:
    yellow title, blue shift headers, amber day column, red overtime cells,
    violet Fridays, and his summary block colours. */
@@ -339,6 +340,38 @@ button.att-day {
 }
 .att-card-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 .att-card-actions .att-btn { flex: 1 1 auto; }
+/* ---- fixed header, scrolling rows ---- */
+.att {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.att-top, .att-tabs, .att-note, .att-holhint { flex: 0 0 auto; }
+.att-monthview, .att-yearview, .att-backup, .att-help {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.att-monthbar { flex: 0 0 auto; }
+.att-scrollwrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+.att-grid { flex: 0 0 auto; }
+.att-heads { position: sticky; top: 0; z-index: 3; background: #f4f2f8; }
+.att-yearrows, .att-backup .att-bk-text, .att-help { flex: 1 1 auto; min-height: 0; }
+.att-yearview .att-scrollwrap, .att-backup .att-scrollwrap, .att-help .att-scrollwrap { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.att-backup, .att-help { overflow-y: auto; }
+.att-foot { flex: 0 0 auto; }
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -1232,7 +1265,9 @@ function shell(state, badge, defaultAvatar) {
       <button type="button" class="att-nav" data-nav="1" aria-label="الشهر التالي">‹</button>
     </div>
 
+    <div class="att-scrollwrap">
     <div class="att-grid">
+      <div class="att-heads">
       <div class="att-ghead">
         <div class="att-gh att-day">اليوم</div>
         <div class="att-gh att-grp att-grp-m" style="grid-column: span 2">الوردية الصباحية</div>
@@ -1248,6 +1283,7 @@ function shell(state, badge, defaultAvatar) {
         <div class="att-gh">صباحية</div>
         <div class="att-gh">مسائية</div>
       </div>
+      </div>
       <div class="att-rows"></div>
     </div>
 
@@ -1260,6 +1296,7 @@ function shell(state, badge, defaultAvatar) {
       <div class="att-srow att-srow-2 att-srow-pay"><span>القبض</span><span class="att-num att-num-big" data-out="pay">0.00</span></div>
       <div class="att-srow att-srow-3 att-srow-tax"><span>الضريبة</span><span class="att-field"><input class="att-mini" data-set="tax" type="number" step="0.1" min="0" inputmode="decimal" aria-label="نسبة الضريبة"><b>%</b></span><span class="att-num" data-out="tax">0.00</span></div>
       <div class="att-srow att-srow-2 att-srow-net"><span>صافي الاقبض</span><span class="att-num att-num-big" data-out="net">0.00</span></div>
+    </div>
     </div>
   </section>
 
