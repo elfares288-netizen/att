@@ -1155,12 +1155,33 @@ function mountApp(el, opts) {
         const d = +t.dataset.day;
         const before = t.dataset.prevVal === undefined ? '' : t.dataset.prevVal;
         rowData(d)[t.dataset.slot] = t.value;
+        // a word in one cell of a shift pair fills its partner: دخول<->خروج inside
+        // the same shift only, never the other shift. Times never mirror.
+        let mateSlot = '';
+        let mateBefore = null;
+        if (r.kind === 'leave') {
+            const sl = t.dataset.slot;
+            mateSlot = sl === 'i1' ? 'o1' : sl === 'o1' ? 'i1' : sl === 'i2' ? 'o2' : 'i2';
+            const mate = root.querySelector('.att-in[data-day="' + d + '"][data-slot="' + mateSlot + '"]');
+            if (mate && mate !== t) {
+                mateBefore = mate.value;
+                mate.value = t.value;
+                mate.dataset.prevVal = t.value;
+                mate.classList.remove('is-bad');
+                rowData(d)[mateSlot] = t.value;
+            } else {
+                mateSlot = '';
+                mateBefore = null;
+            }
+        }
         t.classList.toggle('is-bad', r.kind === 'invalid');
         paintOffClass(d);
         paintRow(d);
         paintSummary();
         paintYear();
-        if (before !== t.value) pushHistory({ kind: 'cell', day: d, slot: t.dataset.slot, before: before });
+        if (before !== t.value || (mateSlot && mateBefore !== t.value)) {
+            pushHistory({ kind: 'cell', day: d, slot: t.dataset.slot, before: before, mateSlot: mateSlot, mateBefore: mateBefore });
+        }
         t.dataset.prevVal = t.value;
         persist();
     });
@@ -1205,6 +1226,16 @@ function mountApp(el, opts) {
                     inp.value = h.before;
                     inp.dataset.prevVal = h.before;
                     inp.classList.toggle('is-bad', normalizeTime(h.before, h.slot).kind === 'invalid');
+                }
+                if (h.mateSlot) {
+                    const mv = h.mateBefore === null || h.mateBefore === undefined ? '' : h.mateBefore;
+                    e[h.mateSlot] = mv;
+                    const mate = root.querySelector('.att-in[data-day="' + h.day + '"][data-slot="' + h.mateSlot + '"]');
+                    if (mate) {
+                        mate.value = mv;
+                        mate.dataset.prevVal = mv;
+                        mate.classList.toggle('is-bad', normalizeTime(mv, h.mateSlot).kind === 'invalid');
+                    }
                 }
                 paintOffClass(h.day);
                 paintRow(h.day);
