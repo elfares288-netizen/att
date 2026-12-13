@@ -408,6 +408,14 @@ button.att-day {
 }
 .att-undo-count[hidden] { display: none; }
 
+/* ---- fill by drag ---- */
+.att-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.att-row .att-in { -webkit-user-select: text; user-select: text; }
+.att-scroll.att-filling { touch-action: none; overscroll-behavior: none; }
+.att-row.is-fill-src { box-shadow: inset 0 0 0 2px #1d1d1f; }
+.att-row.is-fill { background: #fff2a8; }
+.att-row.is-fill .att-in { background: #fffbe0; }
+
 </style>
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="googlebot" content="noindex, nofollow">
@@ -960,6 +968,116 @@ function mountApp(el, opts) {
         if (store.message) note.textContent = store.message;
     }
 
+    // ---------- fill: press a day row, drag up or down, release ----------
+    const FILL_HOLD_MS = 320;
+    let fillDrag = null;
+    let suppressClick = false;
+    const scrollEl = gridBody.closest('.att-scroll');
+
+    function paintFill() {
+        gridBody.querySelectorAll('.att-row').forEach((r) => {
+            const d = Number(r.dataset.day);
+            const on = fillDrag && fillDrag.active;
+            r.classList.toggle('is-fill-src', !!on && d === fillDrag.src);
+            r.classList.toggle('is-fill', !!on && d !== fillDrag.src && fillDrag.days.indexOf(d) >= 0);
+        });
+    }
+
+    function clearFill() {
+        gridBody.querySelectorAll('.att-row').forEach((r) => r.classList.remove('is-fill', 'is-fill-src'));
+        if (scrollEl) scrollEl.classList.remove('att-filling');
+        fillDrag = null;
+    }
+
+    function applyFill(srcDay, days) {
+        const src = rowData(srcDay);
+        const rows = [];
+        days.forEach((d) => {
+            if (d === srcDay) return;
+            const e = rowData(d);
+            const before = {};
+            let changed = false;
+            SLOTS.forEach((sl) => {
+                before[sl] = e[sl] || '';
+                if ((e[sl] || '') !== (src[sl] || '')) changed = true;
+                e[sl] = src[sl] || '';
+            });
+            if (changed) rows.push({ day: d, before: before });
+        });
+        if (!rows.length) return;
+        pushHistory({ kind: 'fill', rows: rows });
+        renderMonth();
+        persist();
+    }
+
+    function onFillMove(ev) {
+        if (!fillDrag) return;
+        if (!fillDrag.active) {
+            if (Math.abs(ev.clientY - fillDrag.y0) > 10 || Math.abs(ev.clientX - fillDrag.x0) > 10) {
+                clearTimeout(fillDrag.timer);
+                fillDrag = null;
+            }
+            return;
+        }
+        if (ev.cancelable) ev.preventDefault();
+        const el = document.elementFromPoint(ev.clientX, ev.clientY);
+        const row = el && el.closest ? el.closest('.att-row') : null;
+        if (!row || !gridBody.contains(row)) return;
+        const d = Number(row.dataset.day);
+        const a = Math.min(fillDrag.src, d);
+        const b = Math.max(fillDrag.src, d);
+        const days = [];
+        for (let i = a; i <= b; i++) days.push(i);
+        fillDrag.days = days;
+        paintFill();
+    }
+
+    function onFillUp() {
+        if (!fillDrag) return;
+        const st = fillDrag;
+        clearTimeout(st.timer);
+        detachFill();
+        if (!st.active) { fillDrag = null; return; }
+        suppressClick = true;
+        const days = st.days.slice();
+        clearFill();
+        applyFill(st.src, days);
+    }
+
+    function detachFill() {
+        document.removeEventListener('pointermove', onFillMove, true);
+        document.removeEventListener('pointerup', onFillUp, true);
+        document.removeEventListener('pointercancel', onFillUp, true);
+    }
+
+    gridBody.addEventListener('pointerdown', (ev) => {
+        if (ev.target.closest('.att-in')) return;
+        if (ev.target.closest('[data-undo]')) return;
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        const row = ev.target.closest('.att-row');
+        if (!row) return;
+        const src = Number(row.dataset.day);
+        fillDrag = { src: src, days: [src], active: false, x0: ev.clientX, y0: ev.clientY, timer: 0 };
+        fillDrag.timer = setTimeout(() => {
+            if (!fillDrag) return;
+            fillDrag.active = true;
+            if (scrollEl) scrollEl.classList.add('att-filling');
+            paintFill();
+        }, FILL_HOLD_MS);
+        document.addEventListener('pointermove', onFillMove, true);
+        document.addEventListener('pointerup', onFillUp, true);
+        document.addEventListener('pointercancel', onFillUp, true);
+    });
+
+    if (scrollEl) {
+        scrollEl.addEventListener('touchmove', (ev) => {
+            if (fillDrag && fillDrag.active && ev.cancelable) ev.preventDefault();
+        }, { passive: false });
+    }
+    root.addEventListener('contextmenu', (ev) => {
+        if (fillDrag && fillDrag.active) ev.preventDefault();
+    });
+
     // ---------- events ----------
     let saveTimer = null;
     function queueSave() {
@@ -1031,6 +1149,7 @@ function mountApp(el, opts) {
     });
 
     root.addEventListener('click', (ev) => {
+        if (suppressClick) { suppressClick = false; return; }
         const holBtn = ev.target.closest('[data-hol]');
         if (holBtn) {
             const d = +holBtn.dataset.hol;
@@ -1061,6 +1180,12 @@ function mountApp(el, opts) {
                 paintRow(h.day);
                 paintSummary();
                 paintYear();
+            } else if (h.kind === 'fill') {
+                h.rows.forEach((r) => {
+                    const e = rowData(r.day);
+                    SLOTS.forEach((sl) => { e[sl] = r.before[sl] || ''; });
+                });
+                renderMonth();
             } else if (h.kind === 'hol') {
                 const e = rowData(h.day);
                 if (h.before) e.hol = '1';
@@ -1344,6 +1469,9 @@ function mountApp(el, opts) {
     };
 }
 
+// WhatsApp link shown in the profile card. Change this one line if the number changes.
+const WHATSAPP_URL = 'https://wa.me/201007683671';
+
 function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 }
@@ -1532,6 +1660,9 @@ function shell(state, badge, defaultAvatar, version) {
         </a>
         <a class="att-card-row" href="https://www.facebook.com/elfares288" target="_blank" rel="noopener" dir="ltr">
           <span class="att-card-ico">f</span><span>facebook</span>
+        </a>
+        <a class="att-card-row" href="${WHATSAPP_URL}" target="_blank" rel="noopener" dir="ltr">
+          <span class="att-card-ico">wa</span><span>whatsapp</span>
         </a>
       </div>
 
