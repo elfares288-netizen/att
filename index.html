@@ -341,8 +341,19 @@ function dayName(year, month, day) {
     return WEEKDAYS[new Date(year, month - 1, day).getDay()];
 }
 
+// How a bare hour reads depends on which cell it is in: a shift starts in the morning
+// (i1) or the evening (i2), and ends in the evening (o1) or the next morning (o2).
+// So in his morning shift, entry 7 = 07:00 and exit 8 or 9 = 20:00 / 21:00.
+const SLOT_PM = { i2: true, o1: true, i1: false, o2: false };
+
+function shiftBareHour(h, slot) {
+    if (!slot) return h;
+    if (!(h >= 1 && h <= 11)) return h;          // 0 and 12-23 are unambiguous
+    return SLOT_PM[slot] ? h + 12 : h;
+}
+
 // Accepts "07:00", "7", "700", "0700", "7.30", Arabic digits, or a leave word.
-function normalizeTime(raw) {
+function normalizeTime(raw, slot) {
     if (raw == null) return { kind: 'empty', text: '' };
     let s = String(raw).trim();
     if (!s) return { kind: 'empty', text: '' };
@@ -356,7 +367,7 @@ function normalizeTime(raw) {
         h = +hit[1];
         m = +hit[2];
     } else if (/^\d{1,2}$/.test(s)) {
-        h = +s;
+        h = shiftBareHour(+s, slot);
         m = 0;
     } else if (/^\d{3,4}$/.test(s)) {
         h = +s.slice(0, s.length - 2);
@@ -368,8 +379,8 @@ function normalizeTime(raw) {
     return { kind: 'time', text: `${pad(h)}:${pad(m)}`, minutes: h * 60 + m };
 }
 
-function minutesOf(v) {
-    const r = normalizeTime(v);
+function minutesOf(v, slot) {
+    const r = normalizeTime(v, slot);
     return r.kind === 'time' ? r.minutes : null;
 }
 
@@ -382,7 +393,8 @@ function workedHours(fromMin, toMin) {
 // entry: {i1,o1,i2,o2} raw strings. Returns {F, G, w1, w2}
 function computeDay(entry, friday) {
     const e = entry || {};
-    const a = minutesOf(e.i1), b = minutesOf(e.o1), c = minutesOf(e.i2), d = minutesOf(e.o2);
+    const a = minutesOf(e.i1, 'i1'), b = minutesOf(e.o1, 'o1');
+    const c = minutesOf(e.i2, 'i2'), d = minutesOf(e.o2, 'o2');
     const w1 = a != null && b != null ? workedHours(a, b) : null;
     const w2 = c != null && d != null ? workedHours(c, d) : null;
     if (friday) return { F: 0, G: (w1 || 0) + (w2 || 0), w1, w2 };
@@ -569,7 +581,7 @@ function mountApp(el, opts) {
             html += `<button type="button" class="att-day" data-hol="${d}" aria-pressed="${hol ? 'true' : 'false'}" title="علمه عطلة رسمية"><span class="att-dnum">${d}</span><span class="att-dn">${dayName(state.year, state.month, d)}</span>${hol ? '<span class="att-holtag">عطلة</span>' : ''}</button>`;
             for (const s of SLOTS) {
                 const val = e[s] || '';
-                const kind = normalizeTime(val).kind;
+                const kind = normalizeTime(val, s).kind;
                 const bad = kind === 'invalid' ? ' is-bad' : '';
                 html += `<input class="att-in${bad}" data-day="${d}" data-slot="${s}" value="${esc(val)}" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="${SLOT_LABEL[s]} يوم ${d}">`;
             }
@@ -676,7 +688,7 @@ function mountApp(el, opts) {
             const d = +t.dataset.day;
             const e = rowData(d);
             e[t.dataset.slot] = t.value;
-            const kind = normalizeTime(t.value).kind;
+            const kind = normalizeTime(t.value, t.dataset.slot).kind;
             t.classList.toggle('is-bad', kind === 'invalid');
             paintOffClass(d);
             paintRow(d);
@@ -697,7 +709,7 @@ function mountApp(el, opts) {
     root.addEventListener('focusout', (ev) => {
         const t = ev.target;
         if (!t.classList || !t.classList.contains('att-in')) return;
-        const r = normalizeTime(t.value);
+        const r = normalizeTime(t.value, t.dataset.slot);
         if (r.kind === 'time') t.value = r.text;
         else if (r.kind === 'empty') t.value = '';
         else if (r.kind === 'leave') t.value = r.text;
@@ -1002,7 +1014,8 @@ function shell(state, badge) {
       <button type="button" class="att-nav" data-nav="1" aria-label="الشهر التالي">‹</button>
     </div>
 
-    <p class="att-hint att-holhint">دوس على اليوم عشان تعلمه <b>عطلة رسمية</b> — بتتحسب زي الجمعة، كل ساعة بـ2. اليوم نفسه بيتأجل للخميس اللي بعد العطلة عند الشركة، ومش بيتحسب هنا.<br>وأي يوم تكتب فيه كلمة بدل المواعيد (<b>اجازة، راحة، عطلة</b>...) بيتعلم أخضر لوحده.</p>
+    <p class="att-hint att-holhint">دوس على اليوم عشان تعلمه <b>عطلة رسمية</b> — بتتحسب زي الجمعة، كل ساعة بـ2. اليوم نفسه بيتأجل للخميس اللي بعد العطلة عند الشركة، ومش بيتحسب هنا.<br>وأي يوم تكتب فيه كلمة بدل المواعيد (<b>اجازة، راحة، عطلة</b>...) بيتعلم أخضر لوحده.
+<br>وينفع تكتب الساعة لوحدها: <b>7</b> في الدخول الصبح = 7 الصبح، و<b>8</b> أو <b>9</b> في الخروج = 8 أو 9 بالليل. وفي المسائي <b>7</b> = 7 بالليل و<b>6</b> في الخروج = 6 الصبح.</p>
 
     <div class="att-grid">
       <div class="att-ghead">
