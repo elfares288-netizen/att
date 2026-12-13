@@ -82,22 +82,23 @@ body { box-sizing: border-box; padding: 0; -webkit-text-size-adjust: 100%; }
 .att-fixed:active { transform: scale(.96); }
 .att-title { font-size: 11.5px; font-weight: 600; color: #ffffff; margin-top: 1px; }
 
-.att-tabs { display: flex; gap: 6px; padding: 8px 0 10px; align-items: center; }
+.att-tabs { display: flex; gap: 3px; padding: 8px 0 10px; align-items: center; }
 .att-tab, .att-today {
     font: inherit; font-size: 13px; font-weight: 700;
     border: 1px solid var(--att-line); background: #fff; color: #4a4a55;
     border-radius: 999px; padding: 7px 14px; cursor: pointer;
 }
 .att-tab.is-on { background: #2B3A4A; border-color: #2B3A4A; color: #fff; }
-/* اليوم sits with the month title now, and is a bigger target */
-.att-monthmid { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* اليوم stays at the end of the tab row, just a bigger target than the tabs */
 .att-today {
-    margin: 0; padding: 10px 18px; border-radius: 999px;
-    font-size: 14px; font-weight: 800; letter-spacing: .2px;
-    background: #F4F2EE; border: 1px solid #E2E6EA; color: #2B3A4A;
-    min-height: 42px; line-height: 1;
+    margin-inline-start: auto; padding: 10px 6px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 800;
+    background: #fff; border: 1px solid #E2E6EA; color: #2B3A4A;
+    min-height: 44px; line-height: 1; flex: 0 0 auto; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
 }
 .att-today:active { background: #F2F7FA; }
+.att-today-ico { width: 13px; height: 13px; flex: 0 0 auto; display: block; }
 
 .att-monthbar {
     display: flex; align-items: center; justify-content: space-between;
@@ -494,24 +495,30 @@ button.att-day {
 }
 .att-dl:active { background: #000; }
 
-/* ---- undo: floats over the corner, only shows after an edit ---- */
-.att-undo {
-    position: fixed; left: 14px; bottom: 16px; z-index: 45;
-    width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(29, 29, 31, .9); color: #fff; cursor: pointer;
-    box-shadow: 0 3px 12px rgba(0, 0, 0, .3);
-    -webkit-tap-highlight-color: transparent;
+/* ---- undo / redo: a docked bar under the sheet, never over a cell he types in ---- */
+.att-dock {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 2px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--att-line);
+    background: #F4F2EE;
 }
-.att-undo[hidden] { display: none; }
-.att-undo:active { transform: scale(.94); }
-.att-undo-count {
-    position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px;
-    display: flex; align-items: center; justify-content: center;
-    background: #c00000; color: #fff; font-size: 10px; font-weight: 700;
-    border-radius: 999px; box-sizing: border-box;
+.att-act {
+    flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 10px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid var(--att-line); border-radius: 10px;
+    background: #fff; color: #2B3A4A;
+    font-family: inherit; font-size: 13.5px; font-weight: 800; line-height: 1;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.att-undo-count[hidden] { display: none; }
+.att-act svg { flex: 0 0 auto; }
+.att-act-undo { background: #2B3A4A; border-color: #2B3A4A; color: #fff; }
+.att-act-redo { background: #3B6E8C; border-color: #3B6E8C; color: #fff; }
+.att-act.is-off { background: #fff; border-color: var(--att-line); color: #A9B4BE; }
+.att-act:active { transform: scale(.98); }
+.att-act.is-off:active { transform: none; }
 
 /* ---- fill by drag ---- */
 .att-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -893,18 +900,27 @@ function mountApp(el, opts) {
     paintShifts();
     // ---------- undo (last edits of the day times) ----------
     const undoBtn = root.querySelector('[data-undo]');
-    const undoCount = root.querySelector('[data-undo-count]');
+    const redoBtn = root.querySelector('[data-redo]');
+    const dockEl = root.querySelector('[data-dock]');
     const history = [];
     const HISTORY_MAX = 40;
     let applying = false;
 
+    let redoStack = [];
+
     function paintUndo() {
-        if (!undoBtn) return;
-        const n = history.length;
-        undoBtn.hidden = n === 0;
-        if (undoCount) {
-            undoCount.textContent = n > 1 ? String(n) : '';
-            undoCount.hidden = n < 2;
+        // the pair lives in a dock under the sheet, never over a cell he types in.
+        // both show together; whichever has nothing to do is dimmed, not removed.
+        const canUndo = history.length > 0;
+        const canRedo = redoStack.length > 0;
+        if (dockEl) dockEl.hidden = !(canUndo || canRedo);
+        if (undoBtn) {
+            undoBtn.classList.toggle('is-off', !canUndo);
+            undoBtn.setAttribute('aria-disabled', canUndo ? 'false' : 'true');
+        }
+        if (redoBtn) {
+            redoBtn.classList.toggle('is-off', !canRedo);
+            redoBtn.setAttribute('aria-disabled', canRedo ? 'false' : 'true');
         }
     }
 
@@ -912,7 +928,77 @@ function mountApp(el, opts) {
         if (applying) return;
         history.push(entry);
         if (history.length > HISTORY_MAX) history.shift();
+        redoStack = [];          // a new edit clears what could be redone
         paintUndo();
+    }
+
+    // the same step shape, carrying what the cells hold right now, so the
+    // opposite button can put it back
+    function snapshotEntry(h) {
+        if (!h) return null;
+        if (h.kind === 'cell') {
+            const e = rowData(h.day);
+            return {
+                kind: 'cell', day: h.day, slot: h.slot, before: e[h.slot] || '',
+                mateSlot: h.mateSlot || '', mateBefore: h.mateSlot ? (e[h.mateSlot] || '') : null,
+            };
+        }
+        if (h.kind === 'leavepair') {
+            const e = rowData(h.day);
+            return {
+                kind: 'leavepair', day: h.day, inSlot: h.inSlot, outSlot: h.outSlot,
+                inBefore: e[h.inSlot] || '', outBefore: e[h.outSlot] || '',
+            };
+        }
+        if (h.kind === 'fill') {
+            return {
+                kind: 'fill',
+                rows: h.rows.map((r) => {
+                    const e = rowData(r.day);
+                    const cur = {};
+                    SLOTS.forEach((sl) => { cur[sl] = e[sl] || ''; });
+                    return { day: r.day, before: cur };
+                }),
+            };
+        }
+        if (h.kind === 'hol') {
+            return { kind: 'hol', day: h.day, before: isHoliday(rowData(h.day)) ? '1' : '' };
+        }
+        return null;
+    }
+
+    function applyEntry(h) {
+        applying = true;
+        if (h.kind === 'cell') {
+            const e = rowData(h.day);
+            e[h.slot] = h.before;
+            if (h.mateSlot) {
+                e[h.mateSlot] = h.mateBefore === null || h.mateBefore === undefined ? '' : h.mateBefore;
+            }
+            renderMonth();
+            paintOffClass(h.day);
+            paintRow(h.day);
+            paintSummary();
+            paintYear();
+        } else if (h.kind === 'leavepair') {
+            const e = rowData(h.day);
+            e[h.inSlot] = h.inBefore || '';
+            e[h.outSlot] = h.outBefore || '';
+            renderMonth();
+        } else if (h.kind === 'fill') {
+            h.rows.forEach((r) => {
+                const e = rowData(r.day);
+                SLOTS.forEach((sl) => { e[sl] = r.before[sl] || ''; });
+            });
+            renderMonth();
+        } else if (h.kind === 'hol') {
+            const e = rowData(h.day);
+            if (h.before) e.hol = '1';
+            else delete e.hol;
+            renderMonth();
+        }
+        persist();
+        applying = false;
     }
 
     const fileInput = root.querySelector('.att-file');
@@ -1231,6 +1317,7 @@ function mountApp(el, opts) {
         if (ev.target.closest('.att-in')) return;
         if (ev.target.closest('.att-lt')) return;
         if (ev.target.closest('[data-undo]')) return;
+        if (ev.target.closest('[data-redo]')) return;
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
         const row = ev.target.closest('.att-row');
         if (!row) return;
@@ -1447,7 +1534,7 @@ function mountApp(el, opts) {
     });
 
     root.addEventListener('click', (ev) => {
-        if (suppressClick && !ev.target.closest('[data-undo]')) { suppressClick = false; return; }
+        if (suppressClick && !ev.target.closest('[data-undo]') && !ev.target.closest('[data-redo]')) { suppressClick = false; return; }
         const holBtn = ev.target.closest('[data-hol]');
         if (holBtn) {
             const d = +holBtn.dataset.hol;
@@ -1462,39 +1549,26 @@ function mountApp(el, opts) {
         }
         if (ev.target.closest('[data-undo]')) {
             const h = history.pop();
-            paintUndo();
-            if (!h) return;
-            applying = true;
-            if (h.kind === 'cell') {
-                const e = rowData(h.day);
-                e[h.slot] = h.before;
-                if (h.mateSlot) {
-                    e[h.mateSlot] = h.mateBefore === null || h.mateBefore === undefined ? '' : h.mateBefore;
-                }
-                renderMonth();
-                paintOffClass(h.day);
-                paintRow(h.day);
-                paintSummary();
-                paintYear();
-            } else if (h.kind === 'leavepair') {
-                const e = rowData(h.day);
-                e[h.inSlot] = h.inBefore || '';
-                e[h.outSlot] = h.outBefore || '';
-                renderMonth();
-            } else if (h.kind === 'fill') {
-                h.rows.forEach((r) => {
-                    const e = rowData(r.day);
-                    SLOTS.forEach((sl) => { e[sl] = r.before[sl] || ''; });
-                });
-                renderMonth();
-            } else if (h.kind === 'hol') {
-                const e = rowData(h.day);
-                if (h.before) e.hol = '1';
-                else delete e.hol;
-                renderMonth();
+            if (!h) { paintUndo(); return; }
+            const inv = snapshotEntry(h);
+            applyEntry(h);
+            if (inv) {
+                redoStack.push(inv);
+                if (redoStack.length > HISTORY_MAX) redoStack.shift();
             }
-            persist();
-            applying = false;
+            paintUndo();
+            return;
+        }
+        if (ev.target.closest('[data-redo]')) {
+            const h = redoStack.pop();
+            if (!h) { paintUndo(); return; }
+            const inv = snapshotEntry(h);
+            applyEntry(h);
+            if (inv) {
+                history.push(inv);
+                if (history.length > HISTORY_MAX) history.shift();
+            }
+            paintUndo();
             return;
         }
         const ltBtn = ev.target.closest('[data-lt]');
@@ -1809,6 +1883,7 @@ function shell(state, badge, defaultAvatar, version) {
     <button type="button" class="att-tab att-tab-help" data-tab="help" aria-label="تعليمات">؟</button>
     <button type="button" class="att-tab att-shift" data-shift="m" aria-pressed="true">صباحي</button>
     <button type="button" class="att-tab att-shift" data-shift="e" aria-pressed="true">مسائي</button>
+    <button type="button" class="att-today" data-today><svg class="att-today-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.2" y="5" width="17.6" height="15.8" rx="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.2 10.2h17.6" stroke="currentColor" stroke-width="2"/><path d="M8 3v3.4M16 3v3.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15.4" r="2.3" fill="currentColor"/></svg><span>اليوم</span></button>
   </div>
 
   <p class="att-note" role="status"></p>
@@ -1816,10 +1891,7 @@ function shell(state, badge, defaultAvatar, version) {
   <section class="att-monthview">
     <div class="att-monthbar">
       <button type="button" class="att-nav" data-nav="-1" aria-label="الشهر السابق">›</button>
-      <div class="att-monthmid">
-        <div class="att-monthlabel"></div>
-        <button type="button" class="att-today" data-today>اليوم</button>
-      </div>
+      <div class="att-monthlabel"></div>
       <button type="button" class="att-nav" data-nav="1" aria-label="الشهر التالي">‹</button>
     </div>
 
@@ -1864,6 +1936,25 @@ function shell(state, badge, defaultAvatar, version) {
     <div class="att-foot-num" dir="ltr">01007683671</div>
     <div class="att-foot-ver">الإصدار ${esc(version)}</div>
   </footer>
+    </div>
+
+    <div class="att-dock" data-dock hidden>
+      <button type="button" class="att-act att-act-undo" data-undo aria-label="تراجع عن آخر تعديل">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+          <path d="M9 7h5.5a5.5 5.5 0 1 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M11.5 3.5 7.5 7l4 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>تراجع</span>
+      </button>
+      <button type="button" class="att-act att-act-redo" data-redo aria-label="إعادة الخطوة الملغاة">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+          <g transform="translate(24,0) scale(-1,1)">
+            <path d="M9 7h5.5a5.5 5.5 0 1 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M11.5 3.5 7.5 7l4 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+        </svg>
+        <span>تقديم</span>
+      </button>
     </div>
   </section>
 
@@ -1937,15 +2028,6 @@ function shell(state, badge, defaultAvatar, version) {
     </div>
     <p class="att-bk-msg" role="status"></p>
   </section>
-
-
-  <button type="button" class="att-undo" data-undo hidden aria-label="تراجع عن آخر تعديل">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-      <path d="M9 7h5.5a5.5 5.5 0 1 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      <path d="M11.5 3.5 7.5 7l4 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-    <span class="att-undo-count" data-undo-count hidden></span>
-  </button>
 
   <div class="att-card" hidden>
     <div class="att-card-box" role="dialog" aria-modal="true" aria-label="بياناتي">
