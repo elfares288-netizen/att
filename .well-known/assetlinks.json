@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.mohamedsayed.attendance",
+    "sha256_cert_fingerprints": ["6E:84:A6:E9:4D:EF:E0:E1:64:7E:50:8D:22:2E:38:01:5C:C2:86:3B:08:0C:1E:73:E6:16:29:8B:28:1F:52:C8"]
+  }
+}]
