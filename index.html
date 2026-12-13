@@ -278,6 +278,17 @@ button.att-day {
     border: 2px solid #fff; box-shadow: 0 0 0 1px #d9d2e9; margin: 3px 0 1px; background: #fff;
 }
 .att-foot-num { font-size: 10.5px; color: #4a4a55; font-variant-numeric: tabular-nums; }
+/* instructions tab */
+.att-tab-help { min-width: 34px; padding: 0 8px; font-weight: 800; }
+.att-help-title { font-weight: 800; font-size: 14px; }
+.att-helpblock {
+    background: #fff; border: 1px solid #e7e3f0; border-radius: 12px;
+    padding: 10px 12px; margin: 10px 0 0;
+}
+.att-helpblock h3 { margin: 0 0 6px; font-size: 12.5px; color: #1d1d1f; }
+.att-helpblock p { margin: 0 0 6px; font-size: 12px; line-height: 1.65; color: #3c3c46; }
+.att-helpblock p:last-child { margin-bottom: 0; }
+.att-helpblock b { color: #14513a; }
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -569,6 +580,7 @@ function mountApp(el, opts) {
     const summary = root.querySelector('.att-summary');
     const yearView = root.querySelector('.att-yearview');
     const backupView = root.querySelector('.att-backup');
+    const helpView = root.querySelector('.att-help');
     const backupText = root.querySelector('.att-bk-text');
     const backupMsg = root.querySelector('.att-bk-msg');
     const monthView = root.querySelector('.att-monthview');
@@ -886,6 +898,7 @@ function mountApp(el, opts) {
         monthView.hidden = name !== 'month';
         yearView.hidden = name !== 'year';
         backupView.hidden = name !== 'backup';
+        if (helpView) helpView.hidden = name !== 'help';
         if (name === 'backup') paintBackup();
     }
 
@@ -1017,6 +1030,7 @@ function shell(state, badge) {
     <button type="button" class="att-tab is-on" data-tab="month">الشهر</button>
     <button type="button" class="att-tab" data-tab="year">السنة</button>
     <button type="button" class="att-tab" data-tab="backup">نسخة</button>
+    <button type="button" class="att-tab att-tab-help" data-tab="help" aria-label="تعليمات">؟</button>
     <button type="button" class="att-today" data-today>اليوم</button>
   </div>
 
@@ -1028,10 +1042,6 @@ function shell(state, badge) {
       <div class="att-monthlabel"></div>
       <button type="button" class="att-nav" data-nav="1" aria-label="الشهر التالي">‹</button>
     </div>
-
-    <p class="att-hint att-holhint">دوس على اليوم عشان تعلمه <b>عطلة رسمية</b> — بتتحسب زي الجمعة، كل ساعة بـ2. اليوم نفسه بيتأجل للخميس اللي بعد العطلة عند الشركة، ومش بيتحسب هنا.<br>وأي يوم تكتب فيه كلمة بدل المواعيد (<b>اجازة، راحة، عطلة</b>...) بيتعلم أخضر لوحده.
-<br>وينفع تكتب الساعة لوحدها: <b>7</b> في الدخول الصبح = 7 الصبح، و<b>8</b> أو <b>9</b> في الخروج = 8 أو 9 بالليل. وفي المسائي <b>7</b> = 7 بالليل و<b>6</b> في الخروج = 6 الصبح.
-<br>والشغل بعد <b>7 بالليل</b> بيتحسب مسائي لوحده: 7 الصبح لـ8 بالليل = صباحي 4 ومسائي ساعة.</p>
 
     <div class="att-grid">
       <div class="att-ghead">
@@ -1081,6 +1091,40 @@ function shell(state, badge) {
       <span class="att-ycell" data-out="ynet">0.00</span>
     </div>
     <p class="att-hint">الساعات المحتسبة = الصباحية × 1.35 + المسائية × 2. اضغط على أي شهر لتفتحه.</p>
+  </section>
+
+  <section class="att-help" hidden>
+    <div class="att-monthbar"><div class="att-help-title">تعليمات</div></div>
+
+    <div class="att-helpblock">
+      <h3>الكتابة</h3>
+      <p>اكتب الدخول والخروج بإيدك. ينفع <b>7</b> لوحده ويتحول <b>07:00</b>، و<b>8</b> في الخروج يتحول <b>20:00</b> و<b>9</b> يتحول <b>21:00</b>.</p>
+      <p>في المسائي: <b>7</b> = 7 بالليل، و<b>6</b> في الخروج = 6 الصبح.</p>
+    </div>
+
+    <div class="att-helpblock">
+      <h3>الحساب</h3>
+      <p>الشغل من <b>7 الصبح لـ7 بالليل</b> يتحسب في الصباحي بعد خصم أول 8 ساعات. وأي شغل بعد <b>7 بالليل</b> يتحسب مسائي لوحده.</p>
+      <p>يعني 7 الصبح لـ8 بالليل = صباحي 4 ومسائي ساعة. و7 الصبح لـ9 بالليل = صباحي 4 ومسائي ساعتين.</p>
+      <p>الصباحي × 1.35 والمسائي × 2، والقبض = الساعات × سعر الساعة، والضريبة تتخصم منه.</p>
+    </div>
+
+    <div class="att-helpblock">
+      <h3>الجمعة والعطلة الرسمية</h3>
+      <p>الجمعة كلها مسائي ×2. ولو علّمت يوم <b>عطلة رسمية</b> (دوس على رقم اليوم) بيتحسب زي الجمعة بالظبط، ولونه أزرق.</p>
+      <p>اليوم اللي بعد العطلة بيتأجل للخميس اللي بعدها عند الشركة، ومش بيتحسب هنا.</p>
+    </div>
+
+    <div class="att-helpblock">
+      <h3>الأيام اللي مش شغل</h3>
+      <p>أي يوم تكتب فيه كلمة بدل المواعيد — <b>اجازة، راحة، عطلة</b> أو أي كلام — بيتعلم أخضر لوحده ومش بيتحسب.</p>
+      <p>أما لو كتبت رقم مش وقت صحيح زي <b>25:00</b>، الخانة بتتحول أحمر عشان تعرف إن فيه غلط.</p>
+    </div>
+
+    <div class="att-helpblock">
+      <h3>الحفظ والنسخة</h3>
+      <p>كل حاجة بتتحفظ لوحدها على الجهاز أول ما تكتبها. من تبويب <b>نسخة</b> تنزّل نسخة من السنة أو تسترجعها لو غيّرت الموبايل.</p>
+    </div>
   </section>
 
   <section class="att-backup" hidden>
