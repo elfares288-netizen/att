@@ -1,4 +1,4 @@
-const CACHE = 'att-v1';
+const CACHE = 'att-v4';
 const FILES = [
   './',
   'index.html',
@@ -27,23 +27,36 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      if (hit) {
-        fetch(req).then((res) => {
-          if (res && res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
-        }).catch(() => {});
-        return hit;
-      }
-      return fetch(req)
+
+  const isPage = req.mode === 'navigate' || req.destination === 'document';
+
+  if (isPage) {
+    // The page itself is network-first, so a normal reload always gets the newest
+    // version; the cached copy is only used when there is no connection.
+    event.respondWith(
+      fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
+            caches.open(CACHE).then((c) => c.put('index.html', copy));
           }
           return res;
         })
-        .catch(() => caches.match('index.html'));
+        .catch(() => caches.match('index.html', { ignoreSearch: true }).then((hit) => hit || caches.match('./')))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((hit) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      });
     })
   );
 });
