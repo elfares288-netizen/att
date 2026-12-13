@@ -289,6 +289,55 @@ button.att-day {
 .att-helpblock p { margin: 0 0 6px; font-size: 12px; line-height: 1.65; color: #3c3c46; }
 .att-helpblock p:last-child { margin-bottom: 0; }
 .att-helpblock b { color: #14513a; }
+/* profile card */
+.att-card {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start;
+    justify-content: center; background: rgba(20, 20, 30, .55); padding: 18px 12px;
+    overflow-y: auto;
+}
+.att-card[hidden] { display: none; }
+.att-card-box {
+    position: relative; width: 100%; max-width: 420px; background: #fff;
+    border-radius: 18px; padding: 18px 14px 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, .3);
+    direction: rtl;
+}
+.att-card-close {
+    position: absolute; top: 8px; left: 10px; width: 32px; height: 32px; border: 0;
+    border-radius: 50%; background: #f1eff7; color: #333; font-size: 20px; line-height: 1;
+    font-weight: 700; cursor: pointer;
+}
+.att-card-head { display: flex; align-items: center; gap: 12px; padding-top: 6px; }
+.att-card-photo { flex: 0 0 auto; }
+.att-card-avatar {
+    width: 74px; height: 74px; border-radius: 50%; object-fit: cover;
+    border: 3px solid #fff; box-shadow: 0 0 0 2px #ffff00, 0 2px 8px rgba(0, 0, 0, .18);
+}
+.att-card-names { min-width: 0; }
+.att-card-name { font-size: 17px; font-weight: 800; }
+.att-card-latin { font-size: 12px; color: #6a6a78; margin-top: 1px; }
+.att-card-role { font-size: 12px; color: #14513a; font-weight: 700; margin-top: 3px; }
+.att-card-rows { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.att-card-row {
+    display: flex; align-items: center; gap: 9px; text-decoration: none;
+    background: #f7f6fb; border: 1px solid #e7e3f0; border-radius: 10px;
+    padding: 9px 11px; color: #1d1d1f; font-size: 13px;
+}
+.att-card-row:active { background: #efedf7; }
+.att-card-ico {
+    flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: #ffff00;
+    color: #1d1d1f; font-size: 12px; font-weight: 800; display: flex;
+    align-items: center; justify-content: center;
+}
+.att-card-gallery { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.att-card-fig { position: relative; margin: 0; }
+.att-card-fig img { width: 100%; border-radius: 12px; display: block; }
+.att-card-del {
+    position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; border: 0;
+    border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; font-size: 16px;
+    line-height: 1; cursor: pointer;
+}
+.att-card-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.att-card-actions .att-btn { flex: 1 1 auto; }
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -591,6 +640,107 @@ function mountApp(el, opts) {
         note.classList.add('att-note-warn');
     }
     const fileInput = root.querySelector('.att-file');
+    const galleryInput = root.querySelector('.att-gallery-file');
+    const card = root.querySelector('.att-card');
+
+    // ---------- profile card + photo gallery ----------
+    function readGallery() {
+        try {
+            if (store.loadGallery) return store.loadGallery() || [];
+        } catch (e) { /* fall through */ }
+        try {
+            return JSON.parse(localStorage.getItem('attendance.v1.gallery') || '[]');
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function writeGallery(list) {
+        try {
+            if (store.saveGallery) {
+                store.saveGallery(list);
+                return true;
+            }
+        } catch (e) { /* fall through */ }
+        try {
+            localStorage.setItem('attendance.v1.gallery', JSON.stringify(list));
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function paintCard() {
+        if (!card) return;
+        const avatar = card.querySelector('.att-card-avatar');
+        if (avatar) avatar.src = state.photo || opts.badge || '';
+        const wrap = card.querySelector('.att-card-gallery');
+        if (!wrap) return;
+        const list = readGallery();
+        wrap.innerHTML = list.map((src, i) => `
+            <figure class="att-card-fig">
+                <img src="${esc(src)}" alt="">
+                <button type="button" class="att-card-del" data-del-photo="${i}" aria-label="امسح الصورة">×</button>
+            </figure>`).join('');
+    }
+
+    function openCard() {
+        if (!card) return;
+        paintCard();
+        card.hidden = false;
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeCard() {
+        if (!card) return;
+        card.hidden = true;
+        document.body.style.overflow = '';
+    }
+
+    function shrinkImage(img, maxSide, quality, done) {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, w, h);
+        done(c.toDataURL('image/jpeg', quality));
+    }
+
+    galleryInput.addEventListener('change', () => {
+        const files = Array.from(galleryInput.files || []);
+        galleryInput.value = '';
+        if (!files.length) return;
+        const list = readGallery();
+        let pending = files.length;
+        let added = 0;
+        files.forEach((f) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    shrinkImage(img, 1100, 0.72, (url) => {
+                        if (list.length + added < 8) {
+                            list.push(url);
+                            added++;
+                        }
+                        pending--;
+                        if (pending === 0) {
+                            if (!writeGallery(list)) note.textContent = 'مساحة الحفظ مش كفاية لصور أكتر.';
+                            else note.textContent = '';
+                            paintCard();
+                        }
+                    });
+                };
+                img.onerror = () => { pending--; if (pending === 0) paintCard(); };
+                img.src = String(reader.result);
+            };
+            reader.readAsDataURL(f);
+        });
+    });
 
     // ---------- month grid ----------
     function renderMonth() {
@@ -774,6 +924,19 @@ function mountApp(el, opts) {
             persist();
             return;
         }
+        if (ev.target.closest('[data-profile]')) { openCard(); return; }
+        if (ev.target.closest('[data-card-close]')) { closeCard(); return; }
+        if (ev.target === card) { closeCard(); return; }
+        const delBtn = ev.target.closest('[data-del-photo]');
+        if (delBtn) {
+            const i = Number(delBtn.dataset.delPhoto);
+            const list = readGallery();
+            list.splice(i, 1);
+            writeGallery(list);
+            paintCard();
+            return;
+        }
+        if (ev.target.closest('[data-add-photos]')) { galleryInput.click(); return; }
         const nameBtn = ev.target.closest('[data-edit-name]');
         if (nameBtn) { startNameEdit(nameBtn); return; }
         if (ev.target.closest('[data-edit-photo]')) { fileInput.click(); return; }
@@ -859,6 +1022,10 @@ function mountApp(el, opts) {
             saved = false;
         }
         const btn = root.querySelector('.att-photo');
+        if (card) {
+            const av = card.querySelector('.att-card-avatar');
+            if (av) av.src = dataUrl;
+        }
         if (btn) {
             const old = btn.querySelector('img');
             if (old) {
@@ -1033,17 +1200,18 @@ function shell(state, badge) {
     return `<div class="att" dir="rtl">
   <div class="att-top">
     <div class="att-id">
-      <button type="button" class="att-photo" data-edit-photo aria-label="تغيير الصورة">
+      <button type="button" class="att-photo" data-profile aria-label="بياناتي">
         ${state.photo ? `<img class="att-logo" src="${esc(state.photo)}" alt="">` : '<span class="att-photo-hint">صورتك</span>'}
       </button>
       <div class="att-names">
-        <button type="button" class="att-name" data-edit-name>${esc(state.settings.name)}</button>
+        <button type="button" class="att-name" data-profile>${esc(state.settings.name)}</button>
         <div class="att-title">حضور وانصراف</div>
       </div>
     </div>
     ${badge ? `<div class="att-fixed"><img class="att-logo" src="${esc(badge)}" alt="شعار"></div>` : ''}
   </div>
   <input type="file" class="att-file" accept="image/*" hidden>
+  <input type="file" class="att-gallery-file" accept="image/*" multiple hidden>
   <div class="att-tabs">
     <button type="button" class="att-tab is-on" data-tab="month">الشهر</button>
     <button type="button" class="att-tab" data-tab="year">السنة</button>
@@ -1164,6 +1332,46 @@ function shell(state, badge) {
     ${badge ? `<img class="att-foot-logo" src="${esc(badge)}" alt="">` : ''}
     <div class="att-foot-num" dir="ltr">01007683671</div>
   </footer>
+
+  <div class="att-card" hidden>
+    <div class="att-card-box" role="dialog" aria-modal="true" aria-label="بياناتي">
+      <button type="button" class="att-card-close" data-card-close aria-label="إغلاق">×</button>
+
+      <div class="att-card-head">
+        <div class="att-card-photo">
+          <img class="att-card-avatar" src="" alt="">
+        </div>
+        <div class="att-card-names">
+          <div class="att-card-name">محمد سيد</div>
+          <div class="att-card-latin" dir="ltr">mohamed sayed</div>
+          <div class="att-card-role">للخدمات التكنولوجية</div>
+        </div>
+      </div>
+
+      <div class="att-card-rows">
+        <a class="att-card-row" href="mailto:elfares288@gmail.com" dir="ltr">
+          <span class="att-card-ico">✉</span><span>elfares288@gmail.com</span>
+        </a>
+        <a class="att-card-row" href="tel:01007683671" dir="ltr">
+          <span class="att-card-ico">☎</span><span>01007683671</span>
+        </a>
+        <a class="att-card-row" href="tel:01115722105" dir="ltr">
+          <span class="att-card-ico">☎</span><span>01115722105</span>
+        </a>
+        <a class="att-card-row" href="https://www.facebook.com/profile.php?id=61597139948197" target="_blank" rel="noopener" dir="ltr">
+          <span class="att-card-ico">f</span><span>facebook</span>
+        </a>
+      </div>
+
+      <div class="att-card-gallery"></div>
+
+      <div class="att-card-actions">
+        <button type="button" class="att-btn" data-edit-photo>تغيير صورتي</button>
+        <button type="button" class="att-btn" data-edit-name>تغيير الاسم</button>
+        <button type="button" class="att-btn" data-add-photos>أضف صور</button>
+      </div>
+    </div>
+  </div>
 </div>`;
 }
 
