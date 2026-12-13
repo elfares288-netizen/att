@@ -88,7 +88,7 @@ body { box-sizing: border-box; padding: 0; -webkit-text-size-adjust: 100%; }
     border: 1px solid var(--att-line); background: #fff; color: #4a4a55;
     border-radius: 999px; padding: 7px 14px; cursor: pointer;
 }
-.att-tab.is-on { background: #1d1d1f; border-color: #1d1d1f; color: #fff; }
+.att-tab.is-on { background: #2B3A4A; border-color: #2B3A4A; color: #fff; }
 .att-today { margin-inline-start: auto; padding: 7px 12px; }
 
 .att-monthbar {
@@ -139,21 +139,21 @@ body { box-sizing: border-box; padding: 0; -webkit-text-size-adjust: 100%; }
 .att-row.is-fri .att-day { background: #c9bfe0; }
 
 /* official holiday: pale blue, distinct from Friday's violet and the green of a leave day */
-.att { --att-hol: #dbe6f8; --att-off: #E8F3EC; }
+.att { --att-hol: #dbe6f8; --att-off: #e4f2e3; }
 .att-row.is-hol { background: var(--att-hol); }
 .att-row.is-hol .att-in { background: #fff; }
 /* words instead of times: a calm green, whole row */
 .att-row.is-off { background: var(--att-off); }
-.att-row.is-off .att-in { background: var(--att-off); color: #2D5A3C; font-weight: 700; }
+.att-row.is-off .att-in { background: #fbfefb; color: #2c6b3f; font-weight: 700; }
 /* a marked holiday keeps its own colour even when words are typed */
 .att-row.is-hol.is-off { background: var(--att-hol); }
-.att-row.is-hol.is-off .att-in { background: #fff; color: #2D5A3C; }
+.att-row.is-hol.is-off .att-in { background: #fff; color: #2c6b3f; }
 button.att-day {
     font: inherit; font-weight: 800; font-size: 13px; line-height: 1.05;
     border: 0; width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .att-row.is-hol .att-day { background: #b3c8e9; }
-.att-row.is-off .att-day { background: var(--att-off); color: #2D5A3C; }
+.att-row.is-off .att-day { background: #b3dcb2; }
 .att-row.is-hol.is-off .att-day { background: #b3c8e9; }
 .att-holtag {
     display: block; font-size: 7.5px; font-weight: 700; color: #1f3f6e;
