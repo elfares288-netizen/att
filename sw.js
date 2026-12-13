@@ -1,4 +1,4 @@
-const CACHE = 'att-v4';
+const CACHE = 'att-v5';
 const FILES = [
   './',
   'index.html',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (event) => {
     // The page itself is network-first, so a normal reload always gets the newest
     // version; the cached copy is only used when there is no connection.
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
